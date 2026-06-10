@@ -7,13 +7,15 @@
 # ============================================================
 FROM node:20-slim
 
-ENV NODE_ENV=production
 WORKDIR /app
 
-# Instalar dependencias primero (mejor cache). Se incluyen devDeps porque
-# `tsx` y `typescript` viven en devDependencies y son necesarios en runtime.
+# Instalar dependencias primero (mejor cache). Se incluyen devDeps con
+# --include=dev porque `tsx` y `typescript` viven en devDependencies y son
+# necesarios en runtime (el server corre TypeScript directo, no se compila).
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN npm ci --include=dev
+
+ENV NODE_ENV=production
 
 # Código fuente del API.
 COPY . .
