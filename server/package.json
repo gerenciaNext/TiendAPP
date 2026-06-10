@@ -1,0 +1,34 @@
+{
+  "name": "tiendapp-server",
+  "version": "1.0.0",
+  "description": "API Fastify para TiendAPP POS - sync, catálogo, pagos QR simulados y cola DEE/DIAN",
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "dev": "tsx watch src/index.ts",
+    "migrate": "tsx scripts/migrate.ts",
+    "seed": "tsx scripts/seed.ts",
+    "seed:demo": "tsx scripts/seedDemo.ts",
+    "typecheck": "tsc --noEmit",
+    "db:check": "tsx scripts/checkConnection.ts"
+  },
+  "dependencies": {
+    "@fastify/cors": "^10.0.1",
+    "@fastify/multipart": "^10.0.0",
+    "@fastify/static": "^8.0.3",
+    "@google-cloud/speech": "^7.3.2",
+    "@google-cloud/storage": "^7.21.0",
+    "@google-cloud/text-to-speech": "^6.4.1",
+    "@google-cloud/vision": "^5.3.7",
+    "argon2": "^0.44.0",
+    "dotenv": "^16.4.7",
+    "fastify": "^5.2.0",
+    "pg": "^8.13.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5",
+    "@types/pg": "^8.11.10",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

@@ -1,0 +1,65 @@
+name: Deploy to Cloud Run
+
+# Despliegue manual (recomendado). Cambie a `push: branches: [main]` si quiere
+# que cada merge a main despliegue automáticamente.
+on:
+  workflow_dispatch:
+
+# Requiere estos GitHub Actions secrets (Settings → Secrets and variables → Actions):
+#   GCP_SA_KEY   -> contenido del JSON del service account (NO se versiona)
+#   PGPASSWORD   -> contraseña de Postgres (NO se versiona)
+env:
+  GCP_PROJECT: nextvoice
+  REGION: us-east1
+  API_SERVICE: tiendapp-api
+  APP_SERVICE: tiendapp-app
+  PGHOST: "34.72.214.159"
+  PGPORT: "5432"
+  PGDATABASE: tiendly
+  PGUSER: postgres
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+        with:
+          project_id: ${{ env.GCP_PROJECT }}
+
+      # 1) API (Fastify) en Cloud Run, desde server/Dockerfile.
+      - name: Deploy API
+        id: api
+        run: |
+          gcloud run deploy "$API_SERVICE" \
+            --source server \
+            --region "$REGION" \
+            --allow-unauthenticated \
+            --port 8787 \
+            --set-env-vars "PGHOST=$PGHOST,PGPORT=$PGPORT,PGDATABASE=$PGDATABASE,PGUSER=$PGUSER,PGSSL=true,PGPASSWORD=${{ secrets.PGPASSWORD }}" \
+            --quiet
+          URL=$(gcloud run services describe "$API_SERVICE" --region "$REGION" --format='value(status.url)')
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "host=${URL#https://}" >> "$GITHUB_OUTPUT"
+
+      # 2) PWA estática (nginx) que hace proxy de /api hacia el API anterior.
+      - name: Deploy App (PWA)
+        run: |
+          gcloud run deploy "$APP_SERVICE" \
+            --source app \
+            --region "$REGION" \
+            --allow-unauthenticated \
+            --port 8080 \
+            --set-env-vars "API_URL=${{ steps.api.outputs.url }},API_HOST=${{ steps.api.outputs.host }}" \
+            --quiet
+          echo "API: ${{ steps.api.outputs.url }}"
+          echo "App: $(gcloud run services describe "$APP_SERVICE" --region "$REGION" --format='value(status.url)')"

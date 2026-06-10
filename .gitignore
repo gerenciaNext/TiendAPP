@@ -1,0 +1,46 @@
+# ============================================================
+# TiendAPP — .gitignore raíz
+# NUNCA subir secretos a un repositorio público.
+# ============================================================
+
+# Dependencias
+node_modules/
+**/node_modules/
+
+# Salida de build
+dist/
+build/
+*.tsbuildinfo
+
+# === SECRETOS / VARIABLES DE ENTORNO — NUNCA COMMIT ===
+.env
+.env.*
+!.env.example
+*.env
+**/secrets/
+server/secrets/
+server/.env
+*-service-account.json
+gcp*.json
+
+# Certificados (HTTPS self-signed para dev/preview)
+*.pem
+*.key
+*.crt
+*.cer
+certs/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-error.log*
+
+# Caché / cobertura
+.vite/
+.cache/
+coverage/
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+desktop.ini

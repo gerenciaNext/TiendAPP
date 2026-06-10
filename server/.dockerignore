@@ -1,0 +1,24 @@
+# Nunca copiar al contexto/imagen de Docker:
+node_modules
+npm-debug.log*
+
+# === SECRETOS — JAMÁS dentro de la imagen ===
+.env
+.env.*
+!.env.example
+*.env
+secrets/
+*-service-account.json
+gcp*.json
+
+# Certificados
+*.pem
+*.key
+*.crt
+*.cer
+
+# Misc
+Dockerfile
+.dockerignore
+*.log
+.DS_Store
