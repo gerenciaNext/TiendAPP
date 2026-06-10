@@ -50,7 +50,25 @@ fi
 gcloud config set project "$PROJECT" >/dev/null
 
 echo ">> Habilitando APIs (idempotente)…"
-gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com --quiet || true
+gcloud services enable run.googleapis.com cloudbuild.googleapis.com \
+  artifactregistry.googleapis.com secretmanager.googleapis.com --quiet || true
+
+# --- Subir el JSON del service account a Secret Manager (para GCP OCR/voz) ---
+# Se monta como archivo en el contenedor; NUNCA va al repo ni a la imagen.
+RUN_SA="${RUN_SA:-nextvoice@nextvoice.iam.gserviceaccount.com}"
+SECRET_FLAGS=()
+SA_FLAGS=()
+if [[ -f "$SA_KEY" ]]; then
+  if gcloud secrets describe tiendapp-gcp-sa >/dev/null 2>&1; then
+    gcloud secrets versions add tiendapp-gcp-sa --data-file="$SA_KEY" --quiet
+  else
+    gcloud secrets create tiendapp-gcp-sa --replication-policy=automatic --data-file="$SA_KEY" --quiet
+  fi
+  # El contenedor espera la clave en /app/secrets/gcp-service-account.json.
+  SECRET_FLAGS=(--set-secrets "/app/secrets/gcp-service-account.json=tiendapp-gcp-sa:latest")
+  # Ejecutar como la SA con permisos (Secret Accessor + acceso a GCP).
+  SA_FLAGS=(--service-account "$RUN_SA")
+fi
 
 echo ">> Desplegando API ($API_SERVICE)…"
 gcloud run deploy "$API_SERVICE" \
@@ -59,6 +77,8 @@ gcloud run deploy "$API_SERVICE" \
   --allow-unauthenticated \
   --port 8787 \
   --set-env-vars "PGHOST=$PGHOST,PGPORT=$PGPORT,PGDATABASE=$PGDATABASE,PGUSER=$PGUSER,PGSSL=true,PGPASSWORD=$PGPASSWORD" \
+  "${SA_FLAGS[@]}" \
+  "${SECRET_FLAGS[@]}" \
   --quiet
 
 API_URL="$(gcloud run services describe "$API_SERVICE" --region "$REGION" --format='value(status.url)')"

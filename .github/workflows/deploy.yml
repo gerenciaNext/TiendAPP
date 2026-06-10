@@ -36,7 +36,21 @@ jobs:
         with:
           project_id: ${{ env.GCP_PROJECT }}
 
+      # Sube el JSON del service account a Secret Manager para que el API lo
+      # monte como archivo (habilita Vision/Speech/TTS). NUNCA se versiona.
+      - name: Stage GCP key as Secret Manager secret
+        run: |
+          gcloud services enable secretmanager.googleapis.com --quiet || true
+          printf '%s' "${{ secrets.GCP_SA_KEY }}" > /tmp/gcp-sa.json
+          if gcloud secrets describe tiendapp-gcp-sa >/dev/null 2>&1; then
+            gcloud secrets versions add tiendapp-gcp-sa --data-file=/tmp/gcp-sa.json --quiet
+          else
+            gcloud secrets create tiendapp-gcp-sa --replication-policy=automatic --data-file=/tmp/gcp-sa.json --quiet
+          fi
+          rm -f /tmp/gcp-sa.json
+
       # 1) API (Fastify) en Cloud Run, desde server/Dockerfile.
+      # Corre como la SA con permisos (Secret Accessor + GCP) y monta la clave.
       - name: Deploy API
         id: api
         run: |
@@ -45,7 +59,9 @@ jobs:
             --region "$REGION" \
             --allow-unauthenticated \
             --port 8787 \
+            --service-account "nextvoice@nextvoice.iam.gserviceaccount.com" \
             --set-env-vars "PGHOST=$PGHOST,PGPORT=$PGPORT,PGDATABASE=$PGDATABASE,PGUSER=$PGUSER,PGSSL=true,PGPASSWORD=${{ secrets.PGPASSWORD }}" \
+            --set-secrets "/app/secrets/gcp-service-account.json=tiendapp-gcp-sa:latest" \
             --quiet
           URL=$(gcloud run services describe "$API_SERVICE" --region "$REGION" --format='value(status.url)')
           echo "url=$URL" >> "$GITHUB_OUTPUT"
